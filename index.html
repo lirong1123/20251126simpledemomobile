@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TOYOTA L&F | KIVA 混合式訓練系統DEMO</title>
+    <!-- 引入 Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* --- 1. 全局設定 --- */
+        :root {
+            --toyota-red: #EB0A1E;
+            --toyota-dark-red: #B80012;
+            --toyota-black: #000000;
+            --toyota-gray: #333333;
+            --bg-light: #F4F4F4;
+            --white: #FFFFFF;
+            --section-basic: #4CAF50;
+            --section-core: #2196F3;
+            --section-assess: #FF9800;
+            --section-debug: #EB0A1E;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", Roboto, sans-serif;
+            margin: 0; padding: 0; background-color: var(--bg-light); color: var(--toyota-black);
+            font-size: 16px; line-height: 1.5;
+        }
+
+        /* --- 2. 導航列 --- */
+        header {
+            background-color: var(--toyota-black); color: var(--white); padding: 12px 16px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 1000;
+        }
+        .logo { font-size: 1.1rem; font-weight: bold; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .logo i { color: var(--toyota-red); }
+        .user-status { font-size: 0.85rem; color: #ccc; }
+
+        /* --- 3. 首頁：身份選擇區 --- */
+        #role-selection-screen {
+            display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
+            min-height: 90vh; background: linear-gradient(180deg, #fff 0%, #f0f0f0 100%);
+        }
+        h1 { font-size: 1.8rem; margin: 0 0 10px 0; text-align: center; }
+        .subtitle { color: #666; margin-bottom: 30px; text-align: center; font-size: 1rem; }
+
+        .role-grid {
+            display: grid; grid-template-columns: 1fr; gap: 16px; width: 100%; max-width: 500px;
+        }
+        @media (min-width: 768px) { .role-grid { grid-template-columns: repeat(3, 1fr); max-width: 1000px; } }
+
+        .role-card {
+            background: var(--white); padding: 24px; border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08); cursor: pointer;
+            display: flex; align-items: center; gap: 20px;
+            border-left: 6px solid transparent; transition: transform 0.2s;
+        }
+        @media (max-width: 767px) {
+            .role-card { flex-direction: row; text-align: left; }
+            .role-icon { margin-bottom: 0 !important; font-size: 2.5rem !important; }
+        }
+        @media (min-width: 768px) {
+            .role-card { flex-direction: column; text-align: center; border-left: none; border-top: 6px solid transparent; }
+            .role-card:hover { transform: translateY(-5px); border-top-color: var(--toyota-red); }
+            .role-icon { margin-bottom: 15px; font-size: 3.5rem; }
+        }
+        .role-card:active { background-color: #f9f9f9; transform: scale(0.98); }
+        .role-icon { color: var(--toyota-gray); }
+        .role-content { flex: 1; }
+        .role-title { font-size: 1.25rem; font-weight: bold; color: #333; margin-bottom: 4px; }
+        .role-desc { font-size: 0.9rem; color: #666; }
+
+        /* Level 2 子選單 */
+        .sub-role-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: flex-end;
+        }
+        .sub-role-content {
+            background: #fff; width: 100%; border-radius: 20px 20px 0 0; padding: 30px 20px;
+            animation: slideUp 0.3s ease-out; max-width: 600px; margin: 0 auto;
+        }
+        @media (min-width: 768px) {
+            .sub-role-overlay { align-items: center; }
+            .sub-role-content { border-radius: 16px; width: 90%; }
+        }
+        .sub-role-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .sub-role-title { font-size: 1.3rem; font-weight: bold; margin: 0; }
+        .sub-role-close { background: none; border: none; font-size: 1.5rem; color: #999; cursor: pointer; }
+
+        /* --- 4. 主儀表板 --- */
+        #dashboard-screen { display: none; padding: 16px; max-width: 800px; margin: 0 auto; }
+        .dashboard-header {
+            margin-bottom: 20px; display: flex; flex-direction: column; gap: 15px; align-items: flex-start;
+        }
+        @media (min-width: 768px) { .dashboard-header { flex-direction: row; align-items: center; justify-content: space-between; } }
+
+        .back-btn { 
+            background: white; border: 1px solid #ddd; padding: 10px 20px; 
+            border-radius: 50px; cursor: pointer; color: #333; font-weight: bold;
+            display: inline-flex; align-items: center; gap: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); width: 100%; justify-content: center;
+        }
+        @media (min-width: 768px) { .back-btn { width: auto; } }
+
+        /* 區塊標題樣式 */
+        .section-title {
+            font-size: 1.1rem; font-weight: bold; color: #555; margin: 0;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .section-container {
+            grid-column: 1 / -1; border-bottom: 2px solid #ddd; padding-bottom: 5px;
+        }
+        
+        .four-pillars-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+        @media (min-width: 768px) { .four-pillars-grid { grid-template-columns: 1fr 1fr; } }
+
+        .pillar-card {
+            background: var(--white); border-radius: 12px; overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08); cursor: pointer;
+            display: flex; flex-direction: row; align-items: stretch; min-height: 100px; position: relative;
+        }
+        .pillar-header {
+            width: 80px; display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 2rem; flex-shrink: 0;
+        }
+        .pillar-body { padding: 16px; flex-grow: 1; display: flex; flex-direction: column; justify-content: center; }
+        .pillar-body h3 { margin: 0 0 5px 0; font-size: 1.2rem; }
+        .pillar-body p { margin: 0; font-size: 0.9rem; color: #666; }
+        .pillar-tags { margin-top: 8px; }
+        .tag { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; background: #eee; color: #555; margin-right: 5px; }
+        
+        .p-basic .pillar-header { background: var(--section-basic); }
+        .p-core .pillar-header { background: var(--section-core); }
+        .p-assess .pillar-header { background: var(--section-assess); }
+        .p-debug .pillar-header { background: var(--section-debug); }
+
+        /* 非範圍內提示 */
+        .out-of-scope-box {
+            background: #F5F5F5; border: 2px dashed #999; border-radius: 12px;
+            padding: 40px 20px; text-align: center; color: #666; width: 100%;
+        }
+        .out-of-scope-icon { font-size: 3rem; color: #999; margin-bottom: 15px; }
+
+        /* --- 5. 模態視窗 --- */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: flex-end;
+        }
+        .modal-content {
+            background: #fff; width: 100%; height: 100%; border-radius: 0;
+            display: flex; flex-direction: column; animation: slideUp 0.3s ease-out;
+        }
+        @media (min-width: 768px) {
+            .modal { align-items: center; background: rgba(0,0,0,0.8); }
+            .modal-content { width: 90%; max-width: 1000px; height: 85vh; border-radius: 12px; }
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .modal-header {
+            background: var(--toyota-black); color: white; padding: 15px;
+            display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+        }
+        .modal-header h3 { font-size: 1.1rem; margin: 0; }
+        .modal-body { padding: 16px; flex-grow: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        .close-modal { background: none; border: none; color: white; font-size: 1.5rem; padding: 5px; cursor: pointer; }
+
+        /* --- 基礎階段 --- */
+        .basic-layout { display: flex; flex-direction: column; gap: 20px; padding-bottom: 30px; }
+        .video-placeholder {
+            background: #000; color: white; width: 100%; aspect-ratio: 16/9;
+            border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            position: relative; overflow: hidden;
+        }
+        .quiz-card {
+            background: white; border: 1px solid #eee; border-radius: 12px;
+            padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .progress-wrapper { margin-bottom: 20px; }
+        .progress-info { display: flex; justify-content: space-between; font-size: 0.9rem; font-weight: bold; margin-bottom: 8px; color: #555; }
+        .progress-bar-bg { width: 100%; height: 10px; background: #e0e0e0; border-radius: 5px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; width: 0%; background: var(--toyota-red); transition: width 0.3s ease; }
+        .tf-options { display: flex; gap: 10px; margin-top: 15px; }
+        .tf-options button {
+            flex: 1; padding: 15px; border: 1px solid #ccc; border-radius: 8px; 
+            background: white; font-size: 1.1rem; font-weight: bold; cursor: pointer;
+        }
+        .tf-explanation {
+            margin-top: 20px; padding: 15px; background: #e8f5e9; 
+            border-left: 4px solid #4CAF50; font-size: 1rem; color: #333; border-radius: 4px; display: none;
+        }
+        .next-q-btn, .next-stage-btn {
+            display: none; width: 100%; padding: 15px; margin-top: 15px;
+            border: none; border-radius: 50px; color: white; font-size: 1rem; font-weight: bold;
+            cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+        .next-q-btn { background: var(--toyota-red); }
+        .next-stage-btn { background: var(--section-core); }
+
+        /* --- 核心: 互動影片 --- */
+        .interactive-video-container { width: 100%; }
+        .video-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 10; cursor: pointer;
+        }
+        .play-btn { font-size: 4rem; color: white; opacity: 0.8; transition: transform 0.2s; }
+        .play-btn:active { transform: scale(0.9); }
+        .video-timeline { height: 12px; background: #ddd; margin-top: 10px; position: relative; border-radius: 6px; overflow: visible; }
+        .video-progress { width: 0%; height: 100%; background: var(--toyota-red); border-radius: 6px; transition: width 0.2s linear; }
+        .question-marker { 
+            width: 16px; height: 16px; background: orange; border-radius: 50%; position: absolute; top: -2px; left: 40%; 
+            border: 3px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5); z-index: 5;
+        }
+        .popup-quiz { 
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.98); padding: 20px;
+            flex-direction: column; justify-content: center; align-items: center; z-index: 20; text-align: center;
+        }
+        .quiz-options-grid { display: grid; gap: 10px; width: 100%; margin-top: 15px; max-width: 400px; }
+        .quiz-options-grid button { 
+            padding: 15px; width: 100%; border: 1px solid #ddd; background: white; 
+            border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; 
+        }
+        .quiz-options-grid button:active { background: #f0f0f0; }
+        
+        /* 核心測驗 (全螢幕 Overlay - 修正層級與位置) */
+        .popup-quiz-overlay { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); flex-direction: column; justify-content: center; align-items: center; 
+            z-index: 3000; padding: 20px; text-align: center;
+        }
+        
+        /* 核心詳解 (全螢幕 Overlay - 修正層級與位置) */
+        .quiz-feedback {
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            width: 100%; height: 100%; text-align: center; z-index: 3100;
+            background: rgba(255,255,255,0.98); padding: 20px; position: fixed; top: 0; left: 0;
+        }
+        .feedback-content { margin-bottom: 20px; font-size: 1rem; color: #333; line-height: 1.6; }
+        .continue-video-btn {
+            background: var(--section-core); color: white; border: none;
+            padding: 12px 30px; border-radius: 30px; font-size: 1rem; font-weight: bold;
+            cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); display: none; /* 預設隱藏，正確才顯示 */
+        }
+        .retry-btn {
+            background: #757575; color: white; border: none;
+            padding: 12px 30px; border-radius: 30px; font-size: 1rem; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+
+        /* --- 評量: 題組樣式 --- */
+        .assess-container { padding: 10px; }
+        .scenario-box {
+            background: #FFF8E1; border: 2px solid #FFC107; border-radius: 10px;
+            padding: 15px; margin-bottom: 20px; text-align: left;
+        }
+        .scenario-title { font-weight: bold; color: #F57F17; margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
+        
+        .group-question { margin-bottom: 25px; text-align: left; }
+        .q-label { font-weight: bold; margin-bottom: 10px; display: block; color: #333; font-size: 1.1rem; }
+        .assess-options button {
+            padding: 15px; background: white; border: 2px solid #eee;
+            border-radius: 8px; font-size: 1rem; cursor: pointer;
+            text-align: left; width: 100%; margin-bottom: 8px; transition: all 0.2s;
+        }
+        .assess-options button.selected { border-color: var(--section-assess); background-color: #FFF3E0; font-weight: bold; }
+
+        /* 評量詳解 Modal */
+        .assess-feedback-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 2100; justify-content: center; align-items: center; padding: 20px;
+        }
+        .assess-feedback-content {
+            background: white; border-radius: 12px; padding: 25px; width: 100%; max-width: 500px;
+            max-height: 90vh; overflow-y: auto; text-align: left;
+        }
+        .feedback-section { margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #eee; }
+        .correct-tag { color: green; font-weight: bold; }
+        .wrong-tag { color: red; font-weight: bold; }
+
+        /* --- 評量 Part 2: 實機模擬樣式 --- */
+        .panel-simulation {
+            background: #222; padding: 15px; border-radius: 15px; 
+            box-shadow: inset 0 0 20px #000; border: 4px solid #444;
+            text-align: center; color: #fff;
+        }
+        .panel-screen {
+            background: #000; color: #0f0; font-family: monospace;
+            padding: 20px; border: 2px solid #666; border-radius: 5px;
+            margin-bottom: 20px; height: 120px; display: flex; 
+            align-items: center; justify-content: center; flex-direction: column;
+            text-shadow: 0 0 5px #0f0;
+        }
+        .panel-controls {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;
+        }
+        .panel-btn {
+            padding: 20px; border-radius: 8px; border: none; cursor: pointer;
+            font-weight: bold; font-size: 1.1rem; color: white;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.5); transition: transform 0.1s;
+        }
+        .panel-btn:active { transform: translateY(4px); box-shadow: none; }
+        .btn-reset { background: #2196F3; }
+        .btn-power { background: #F44336; }
+        .btn-charge { background: #FF9800; }
+        .btn-menu { background: #9E9E9E; }
+
+        /* 實機詳解視窗 */
+        .panel-feedback-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 2200; justify-content: center; align-items: center; padding: 20px;
+        }
+        .panel-feedback-content {
+            background: white; border-radius: 12px; padding: 25px; width: 100%; max-width: 400px; text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .panel-feedback-icon { font-size: 4rem; margin-bottom: 15px; }
+        
+        /* --- 排錯 --- */
+        .troubleshoot-screen { height: auto; min-height: 300px; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Header -->
+    <header>
+        <div class="logo">
+            <i class="fas fa-cubes"></i>
+            TOYOTA L&F <span>KIVA Demo</span>
+        </div>
+        <div class="user-status" id="user-role-display">尚未登入</div>
+    </header>
+
+    <!-- 2. 身份選擇 -->
+    <div id="role-selection-screen">
+        <h1>選擇操作身份</h1>
+        <p class="subtitle">請選擇您的職責以載入對應教材</p>
+        <div class="role-grid">
+            <!-- Level 1: 作業員 (點擊觸發 Level 2) -->
+            <div class="role-card" onclick="showSubRoles()">
+                <div class="role-icon"><i class="fas fa-helmet-safety"></i></div>
+                <div class="role-content">
+                    <div class="role-title">作業員</div>
+                    <div class="role-desc">B2B 現場操作人員</div>
+                </div>
+                <i class="fas fa-chevron-right" style="color:#ddd;"></i>
+            </div>
+
+            <!-- Level 1: 維修工程師 (保留但顯示不在此次範圍) -->
+            <div class="role-card" onclick="enterDashboard('維修工程師')">
+                <div class="role-icon"><i class="fas fa-tools"></i></div>
+                <div class="role-content">
+                    <div class="role-title">工程師</div>
+                    <div class="role-desc">技術支援與維護</div>
+                </div>
+                <i class="fas fa-chevron-right" style="color:#ddd;"></i>
+            </div>
+
+            <!-- Level 1: 管理人員 (保留但顯示不在此次範圍) -->
+            <div class="role-card" onclick="enterDashboard('管理人員')">
+                <div class="role-icon"><i class="fas fa-user-tie"></i></div>
+                <div class="role-content">
+                    <div class="role-title">管理人員</div>
+                    <div class="role-desc">數據與成效追蹤</div>
+                </div>
+                <i class="fas fa-chevron-right" style="color:#ddd;"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level 2: 作業員細分選單 (Overlay) -->
+    <div id="sub-role-overlay" class="sub-role-overlay">
+        <div class="sub-role-content">
+            <div class="sub-role-header">
+                <h3 class="sub-role-title">請選擇作業員類型</h3>
+                <button class="sub-role-close" onclick="closeSubRoles()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="role-grid" style="grid-template-columns: 1fr;">
+                <!-- Level 2-A: 人機協作員 -->
+                <div class="role-card" onclick="enterDashboard('人機協作員')">
+                    <div class="role-icon" style="font-size:2rem; color:var(--section-core);"><i class="fas fa-people-carry-box"></i></div>
+                    <div class="role-content">
+                        <div class="role-title">人機協作員</div>
+                        <div class="role-desc">執行撿貨、上架、裝卸載任務</div>
+                    </div>
+                    <i class="fas fa-arrow-right" style="color:var(--section-core);"></i>
+                </div>
+                <!-- Level 2-B: 系統監控員 -->
+                <div class="role-card" onclick="enterDashboard('系統監控員')">
+                    <div class="role-icon" style="font-size:2rem; color:var(--section-assess);"><i class="fas fa-desktop"></i></div>
+                    <div class="role-content">
+                        <div class="role-title">系統監控員</div>
+                        <div class="role-desc">監控車隊狀態、處理輕微異常</div>
+                    </div>
+                    <i class="fas fa-arrow-right" style="color:var(--section-assess);"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 主儀表板 -->
+    <div id="dashboard-screen">
+        <div class="dashboard-header">
+            <div>
+                <h2 id="dashboard-title" style="margin:0; font-size:1.5rem;">訓練中心</h2>
+                <p style="margin:5px 0 0 0; color:#666; font-size:0.9rem;">請點選下方模組開始學習</p>
+            </div>
+            <button class="back-btn" onclick="location.reload()">
+                <i class="fas fa-sign-out-alt"></i> 登出 / 切換
+            </button>
+        </div>
+
+        <div class="four-pillars-grid" id="pillars-container">
+            <!-- 內容會由 JS 動態生成 -->
+        </div>
+    </div>
+
+    <!-- 4. 內容模態視窗 -->
+    <div id="content-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title" style="margin:0">單元名稱</h3>
+                <button class="close-modal" onclick="closeModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- 內容動態注入 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 評量專用詳解視窗 (Overlay) -->
+    <div id="assess-feedback-overlay" class="assess-feedback-modal">
+        <div class="assess-feedback-content">
+            <h2 style="margin-top:0; color:var(--section-assess); border-bottom:2px solid #eee; padding-bottom:10px;">
+                <i class="fas fa-file-contract"></i> 評量結果解析
+            </h2>
+            <div id="assess-feedback-body"></div>
+            <!-- 修改：這裡的按鈕改成前往第二部分 -->
+            <button class="next-stage-btn" style="display:block; margin-top:20px;" onclick="startAssessPart2()">前往第二部分：實機排錯 <i class="fas fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <!-- 6. 實機操作反饋視窗 (新增) -->
+    <div id="panel-feedback-overlay" class="panel-feedback-modal">
+        <div class="panel-feedback-content">
+            <div id="panel-feedback-icon" class="panel-feedback-icon"></div>
+            <h2 id="panel-feedback-title" style="margin:0 0 10px 0;"></h2>
+            <p id="panel-feedback-text" style="color:#555; line-height:1.6; margin-bottom:20px;"></p>
+            <button id="panel-feedback-btn" class="next-stage-btn" style="display:block; margin:0;" onclick="closePanelFeedback()">我知道了</button>
+        </div>
+    </div>
+
+    <!-- 核心：全螢幕彈出測驗 (修正位置：移出 video-placeholder) -->
+    <div id="core-quiz-overlay" class="popup-quiz-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); flex-direction:column; justify-content:center; align-items:center; z-index:3000; padding:20px; text-align:center;">
+        <div style="background:white; width:100%; max-width:400px; padding:25px; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,0.3);">
+            <h3 style="color:var(--toyota-red); margin-top:0; font-size:1.5rem;">🛑 知識檢查點</h3>
+            <p style="color:#666; font-size:1.1rem; margin-bottom:15px; font-weight:bold;">在拔除電池連接線之前，應該先做什麼動作？</p>
+            <div class="quiz-options-grid">
+                <button onclick="handleCoreAnswer(false)">A. 直接用力拔除</button>
+                <button onclick="handleCoreAnswer(true)">B. 關閉電池模組上的斷路器</button>
+                <button onclick="handleCoreAnswer(false)">C. 通知主管</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 核心詳解 (修正位置) -->
+    <div id="core-feedback-overlay" class="quiz-feedback">
+        <div id="feedback-icon" style="font-size:5rem; margin-bottom:20px;"></div>
+        <h2 id="feedback-title" style="margin-top:0; font-size:2rem;"></h2>
+        <div class="feedback-content" id="feedback-text"></div>
+        <button class="continue-video-btn" id="btn-continue" onclick="resumeVideo()">
+            繼續觀看影片 <i class="fas fa-play"></i>
+        </button>
+        <button class="retry-btn" id="btn-retry" onclick="retryQuiz()">
+            <i class="fas fa-redo"></i> 重新作答
+        </button>
+    </div>
+
+    <!-- 核心：完成畫面 -->
+    <div id="core-complete-overlay" class="popup-quiz-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.95); flex-direction:column; justify-content:center; align-items:center; z-index:3000; padding:20px; text-align:center;">
+        <div style="text-align:center;">
+            <i class="fas fa-check-circle" style="font-size:5rem; color:green; margin-bottom:20px;"></i>
+            <h2 style="color:green;">單元完成</h2>
+            <p style="font-size:1.2rem; color:#333; margin-bottom:30px;">您已掌握電池更換 SOP 核心觀念。</p>
+            <button class="next-stage-btn" style="display:block;" onclick="closeCoreComplete()">前往綜合評量</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 導航與初始化 ---
+        
+        // 顯示子選單 (Level 2)
+        function showSubRoles() {
+            document.getElementById('sub-role-overlay').style.display = 'flex';
+        }
+
+        function closeSubRoles() {
+            document.getElementById('sub-role-overlay').style.display = 'none';
+        }
+
+        function enterDashboard(role) {
+            // 關閉所有選單層
+            document.getElementById('sub-role-overlay').style.display = 'none';
+            document.getElementById('role-selection-screen').style.display = 'none';
+            
+            document.getElementById('dashboard-screen').style.display = 'block';
+            document.getElementById('user-role-display').innerText = role;
+            document.getElementById('dashboard-title').innerText = role + '訓練中心';
+            
+            // 根據角色動態生成內容 (v22 更新)
+            renderPillars(role);
+        }
+
+        function renderPillars(role) {
+            const container = document.getElementById('pillars-container');
+            container.innerHTML = ''; // 清空舊內容
+
+            // 如果是工程師或管理人員，顯示不在此範圍
+            if (role === '維修工程師' || role === '管理人員') {
+                container.innerHTML = `
+                    <div class="out-of-scope-box" style="grid-column: 1 / -1;">
+                        <i class="fas fa-lock out-of-scope-icon"></i>
+                        <h3 style="margin-bottom:10px;">非專案範圍</h3>
+                        <p>本畢業專題僅針對「作業員」相關職能進行數位教學系統開發。<br>此身份權限暫不開放。</p>
+                        <button class="back-btn" style="margin-top:20px; width:auto;" onclick="location.reload()">返回首頁</button>
+                    </div>
+                `;
+                return; // 結束函式，不產生下面的 Pillars
+            }
+
+            // v22: 重新分組 - 學習地圖 vs 現場支援
+            let learningPathPillars = [];
+            let supportPillars = [];
+
+            // 針對人機協作員與系統監控員客製化內容
+            if (role === '人機協作員') {
+                learningPathPillars = [
+                    { id: 'basic', icon: 'fa-shield-alt', title: '1. 基礎認知', desc: '工安規範、環境識別', tag: '#工安', class: 'p-basic' },
+                    { id: 'core', icon: 'fa-people-carry-box', title: '2. 協作 SOP', desc: '撿貨與搬運標準流程', tag: '#SOP', class: 'p-core' },
+                    { id: 'assess', icon: 'fa-clipboard-check', title: '3. 綜合評量', desc: '情境題組 + 實機模擬', tag: '#模擬', class: 'p-assess' }
+                ];
+                supportPillars = [
+                    { id: 'debug', icon: 'fa-first-aid', title: '4. 快速排錯', desc: '基礎故障排除 (Tier 1)', tag: '#救援', class: 'p-debug' }
+                ];
+            } else if (role === '系統監控員') {
+                learningPathPillars = [
+                    { id: 'basic', icon: 'fa-network-wired', title: '1. 系統架構', desc: 'AGV 調度邏輯與原理', tag: '#系統', class: 'p-basic' },
+                    { id: 'core', icon: 'fa-eye', title: '2. 監控 SOP', desc: '儀表板操作與異常監測', tag: '#監控', class: 'p-core' },
+                    { id: 'assess', icon: 'fa-tasks', title: '3. 決策評量', desc: '多機調度情境模擬', tag: '#決策', class: 'p-assess' }
+                ];
+                supportPillars = [
+                    { id: 'debug', icon: 'fa-bug', title: '4. 進階排錯', desc: '系統級錯誤診斷 (Tier 2)', tag: '#診斷', class: 'p-debug' }
+                ];
+            }
+
+            // v19 修正：使用 createElement 確保事件監聽器不被覆蓋
+            
+            // 1. 渲染 📚 學習地圖 標題
+            const lpTitle = document.createElement('div');
+            lpTitle.style.gridColumn = '1 / -1';
+            lpTitle.style.marginBottom = '10px';
+            lpTitle.innerHTML = `<h3 class="section-title"><i class="fas fa-book-open"></i> 學習地圖 (Learning Path)</h3>`;
+            container.appendChild(lpTitle);
+
+            // 2. 渲染 學習地圖 卡片
+            learningPathPillars.forEach(p => {
+                const card = createPillarCard(p);
+                container.appendChild(card);
+            });
+
+            // 3. 渲染 🔧 現場支援 標題
+            const spTitle = document.createElement('div');
+            spTitle.style.gridColumn = '1 / -1';
+            spTitle.style.margin = '20px 0 10px 0';
+            spTitle.innerHTML = `<h3 class="section-title"><i class="fas fa-wrench"></i> 現場支援 (Support)</h3>`;
+            container.appendChild(spTitle);
+
+            // 4. 渲染 現場支援 卡片
+            supportPillars.forEach(p => {
+                const card = createPillarCard(p);
+                container.appendChild(card);
+            });
+        }
+
+        function createPillarCard(p) {
+            const card = document.createElement('div');
+            card.className = `pillar-card ${p.class}`;
+            // 使用閉包確保事件正確綁定
+            card.onclick = function() { openContent(p.id); };
+            card.innerHTML = `
+                <div class="pillar-header"><i class="fas ${p.icon}"></i></div>
+                <div class="pillar-body">
+                    <h3>${p.title}</h3>
+                    <p>${p.desc}</p>
+                    <div class="pillar-tags"><span class="tag">${p.tag}</span></div>
+                </div>
+            `;
+            return card;
+        }
+
+        function closeModal() {
+            document.getElementById('content-modal').style.display = 'none';
+            stopVideoSimulation();
+        }
+
+        function openContent(type) {
+            const modal = document.getElementById('content-modal');
+            const body = document.getElementById('modal-body');
+            const title = document.getElementById('modal-title');
+            
+            modal.style.display = 'flex';
+            body.innerHTML = ''; 
+
+            if (type === 'basic') renderBasic(title, body);
+            else if (type === 'core') renderCore(title, body);
+            else if (type === 'assess') renderAssess(title, body);
+            else if (type === 'debug') renderDebug(title, body);
+        }
+
+        // --- A. 基礎階段 (保持原樣) ---
+        function renderBasic(titleEl, container) {
+            titleEl.innerText = "【基礎】工安與設備認識";
+            container.innerHTML = `
+                <div class="basic-layout">
+                    <div class="video-placeholder">
+                        <i class="fas fa-video" style="font-size:3rem; margin-bottom:10px;"></i>
+                        <div>導讀影片播放區</div>
+                    </div>
+                    <div class="quiz-card">
+                        <div class="progress-wrapper">
+                            <div class="progress-info"><span>學習進度</span><span id="basic-progress-text">0/2</span></div>
+                            <div class="progress-bar-bg"><div class="progress-bar-fill" id="basic-progress-fill" style="width: 0%"></div></div>
+                        </div>
+                        <h3 style="margin-top:0;">快速檢測</h3>
+                        <div id="bq-1" class="tf-question active" style="display:block;">
+                            <p style="font-size:1.1rem; font-weight:bold; margin-bottom:15px;">Q1. 進入 KIVA 作業區前，只要穿著反光背心即可，不需要確認機台是否斷電？</p>
+                            <div class="tf-options">
+                                <button onclick="handleBasicAnswer(this, false, 1)">O (是)</button>
+                                <button onclick="handleBasicAnswer(this, true, 1)">X (否)</button>
+                            </div>
+                            <div class="tf-explanation">
+                                <strong>💡 詳解：</strong> 錯誤。進入紅區前，除了穿戴防護裝備，<strong>必須</strong>確認該區段機台已按下緊急停止或斷電。
+                                <button class="next-q-btn" onclick="nextBasicQ(2)">下一題 <i class="fas fa-arrow-down"></i></button>
+                            </div>
+                        </div>
+                        <div id="bq-2" class="tf-question" style="display:none;">
+                            <p style="font-size:1.1rem; font-weight:bold; margin-bottom:15px;">Q2. 發現地上有油漬時，為了效率可以先跨過去，等下班再清？</p>
+                            <div class="tf-options">
+                                <button onclick="handleBasicAnswer(this, false, 2)">O (是)</button>
+                                <button onclick="handleBasicAnswer(this, true, 2)">X (否)</button>
+                            </div>
+                            <div class="tf-explanation">
+                                <strong>💡 詳解：</strong> 錯誤。KIVA 輪胎沾染油漬會導致打滑迷航，應<strong>立即暫停作業</strong>並依清潔 SOP 處理。
+                                <button class="next-stage-btn" onclick="openContent('core')">前往核心 SOP <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.handleBasicAnswer = function(btn, isCorrect, qIndex) {
+            const parent = btn.parentElement;
+            const buttons = parent.getElementsByTagName('button');
+            for(let b of buttons) { b.style.opacity = '0.5'; b.disabled = true; }
+            btn.style.opacity = '1';
+            btn.style.background = isCorrect ? '#d4edda' : '#f8d7da';
+            btn.style.borderColor = isCorrect ? 'green' : 'red';
+            const exp = parent.nextElementSibling;
+            exp.style.display = 'block';
+            const nextBtn = exp.querySelector('button');
+            if(nextBtn) nextBtn.style.display = 'block'; 
+            const total = 2;
+            const pct = (qIndex / total) * 100;
+            document.getElementById('basic-progress-fill').style.width = pct + '%';
+            document.getElementById('basic-progress-text').innerText = `${qIndex}/${total}`;
+        }
+
+        window.nextBasicQ = function(nextQIndex) {
+            document.getElementById('bq-' + (nextQIndex - 1)).style.display = 'none';
+            document.getElementById('bq-' + nextQIndex).style.display = 'block';
+            document.getElementById('bq-' + nextQIndex).classList.add('active');
+        }
+
+        // --- B. 核心階段 (修正：強制顯示詳解) ---
+        let videoInterval = null;
+        let isVideoPlaying = false;
+        let currentProgress = 0;
+        let hasQuizShown = false; 
+
+        function renderCore(titleEl, container) {
+            titleEl.innerText = "【核心】電池更換 SOP";
+            currentProgress = 0;
+            hasQuizShown = false;
+            stopVideoSimulation();
+
+            // 確保重置時隱藏所有 Overlay
+            document.getElementById('core-quiz-overlay').style.display = 'none';
+            document.getElementById('core-feedback-overlay').style.display = 'none';
+            document.getElementById('core-complete-overlay').style.display = 'none';
+
+            container.innerHTML = `
+                <div class="interactive-video-container">
+                    <div class="video-placeholder" id="video-player">
+                        <div class="video-overlay" id="video-overlay" onclick="playVideo()">
+                            <i class="fas fa-play-circle play-btn"></i>
+                        </div>
+                        <div style="position:absolute; z-index:1; width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#666;">
+                            <span id="video-status-text">點擊播放開始學習</span>
+                        </div>
+                    </div>
+
+                    <div class="video-timeline">
+                        <div class="video-progress" id="video-progress-bar" style="width:0%"></div>
+                        <div class="question-marker" style="left:40%;"></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; color:#666; font-size:0.8rem; margin-top:5px;">
+                        <span id="video-time">00:00</span>
+                        <span>03:00</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.playVideo = function() {
+            const overlay = document.getElementById('video-overlay');
+            const statusText = document.getElementById('video-status-text');
+            overlay.style.display = 'none';
+            statusText.innerText = "影片播放中...";
+            statusText.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:3rem;"></i>';
+            isVideoPlaying = true;
+            
+            videoInterval = setInterval(() => {
+                if (currentProgress >= 100) {
+                    stopVideoSimulation();
+                    document.getElementById('core-complete-overlay').style.display = 'flex';
+                    return;
+                }
+                if (currentProgress >= 40 && !hasQuizShown) {
+                    pauseVideoForQuiz();
+                    return;
+                }
+                currentProgress += 0.5; 
+                updateVideoUI();
+            }, 50);
+        }
+
+        function updateVideoUI() {
+            const bar = document.getElementById('video-progress-bar');
+            if(bar) bar.style.width = currentProgress + '%';
+            const totalSeconds = 180; 
+            const currentSec = Math.floor((currentProgress / 100) * totalSeconds);
+            const mins = Math.floor(currentSec / 60);
+            const secs = currentSec % 60;
+            const timeStr = `0${mins}:${secs < 10 ? '0'+secs : secs}`;
+            const timeEl = document.getElementById('video-time');
+            if(timeEl) timeEl.innerText = timeStr;
+        }
+
+        function pauseVideoForQuiz() {
+            clearInterval(videoInterval);
+            isVideoPlaying = false;
+            hasQuizShown = true;
+            document.getElementById('core-quiz-overlay').style.display = 'flex';
+        }
+
+        // 修正：強制顯示詳解
+        window.handleCoreAnswer = function(isCorrect) {
+            document.getElementById('core-quiz-overlay').style.display = 'none';
+            const fbModal = document.getElementById('core-feedback-overlay');
+            fbModal.style.display = 'flex'; // 確保這裡正確觸發
+            
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const text = document.getElementById('feedback-text');
+            const btnContinue = document.getElementById('btn-continue');
+            const btnRetry = document.getElementById('btn-retry');
+
+            if(isCorrect) {
+                icon.innerHTML = '<i class="fas fa-check-circle" style="color:green;"></i>';
+                title.innerText = "觀念正確！";
+                title.style.color = "green";
+                text.innerHTML = "<strong>💡 詳解：</strong><br>關閉斷路器 (Breaker) 是防止電弧產生與保護電路板的關鍵步驟。直接拔除可能會導致瞬間高壓損壞接頭。";
+                btnContinue.style.display = "inline-block";
+                btnRetry.style.display = "none";
+            } else {
+                icon.innerHTML = '<i class="fas fa-times-circle" style="color:red;"></i>';
+                title.innerText = "觀念錯誤";
+                title.style.color = "red";
+                text.innerHTML = "<strong>⚠️ 警告：</strong><br>此操作可能導致電路短路或設備損壞！<br>安全操作是第一優先，請重新思考正確步驟。";
+                btnContinue.style.display = "none";
+                btnRetry.style.display = "inline-block";
+            }
+        }
+
+        window.retryQuiz = function() {
+            document.getElementById('core-feedback-overlay').style.display = 'none';
+            document.getElementById('core-quiz-overlay').style.display = 'flex';
+        }
+
+        window.resumeVideo = function() {
+            document.getElementById('core-feedback-overlay').style.display = 'none';
+            playVideo();
+        }
+        
+        window.closeCoreComplete = function() {
+            document.getElementById('core-complete-overlay').style.display = 'none';
+            openContent('assess');
+        }
+
+        function stopVideoSimulation() {
+            if (videoInterval) clearInterval(videoInterval);
+            isVideoPlaying = false;
+        }
+
+        // --- C. 評量階段 - Part 1 (題組型) ---
+        const assessData = {
+            scenario: "KIVA 218 號機在 B 區通道搬運貨架時，突然發生貨架傾倒，導致通道受阻，且 KIVA 發出異音。",
+            questions: [
+                {
+                    id: 1,
+                    title: "Q1. 身為現場人員，您的首要處置動作為何？",
+                    options: ["A. 用力將貨架推回原位", "B. 按下該區急停鈕 (E-Stop) 並通報", "C. 進入通道將 KIVA 拉出來"],
+                    correct: 1 
+                },
+                {
+                    id: 2,
+                    title: "Q2. 在等待維修人員到達前，您可以做什麼？",
+                    options: ["A. 在通道入口放置警示錐，防止其他 KIVA 進入", "B. 嘗試拆開 KIVA 外殼檢查馬達", "C. 離開現場去休息"],
+                    correct: 0
+                }
+            ]
+        };
+        
+        let userAnswers = {}; 
+
+        function renderAssess(titleEl, container) {
+            titleEl.innerText = "【評量】Part 1: 題組式測驗";
+            userAnswers = {}; 
+
+            container.innerHTML = `
+                <div class="assess-container">
+                    <div class="scenario-box">
+                        <div class="scenario-title"><i class="fas fa-exclamation-triangle"></i> 情境描述</div>
+                        <p style="margin:0; line-height:1.6;">${assessData.scenario}</p>
+                    </div>
+
+                    <div id="questions-area">
+                        ${assessData.questions.map((q, idx) => `
+                            <div class="group-question" id="gq-${q.id}">
+                                <span class="q-label">${q.title}</span>
+                                <div class="assess-options">
+                                    ${q.options.map((opt, oIdx) => `
+                                        <button onclick="selectAssessOption(${q.id}, ${oIdx}, this)">${opt}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <button class="next-q-btn" style="display:block; width:100%; background:var(--section-assess);" onclick="submitAssessGroup()">提交答案並查看詳解</button>
+                </div>
+            `;
+        }
+
+        window.selectAssessOption = function(qId, oIdx, btn) {
+            userAnswers[qId] = oIdx;
+            const parent = btn.parentElement;
+            const allBtns = parent.querySelectorAll('button');
+            allBtns.forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        window.submitAssessGroup = function() {
+            if (Object.keys(userAnswers).length < assessData.questions.length) {
+                alert('請回答完所有題目再提交！');
+                return;
+            }
+
+            let feedbackHTML = '';
+            let allCorrect = true;
+
+            assessData.questions.forEach(q => {
+                const userChoice = userAnswers[q.id];
+                const isRight = userChoice === q.correct;
+                if(!isRight) allCorrect = false;
+
+                feedbackHTML += `
+                    <div class="feedback-section">
+                        <h4>${q.title}</h4>
+                        <p>您的回答：${q.options[userChoice]} <span class="${isRight ? 'correct-tag' : 'wrong-tag'}">${isRight ? '(正確)' : '(錯誤)'}</span></p>
+                        <p style="background:#f5f5f5; padding:10px; border-radius:5px; font-size:0.9rem; color:#555;">
+                            <strong>💡 解析：</strong><br>
+                            ${getExplanation(q.id)}
+                        </p>
+                    </div>
+                `;
+            });
+
+            const modal = document.getElementById('assess-feedback-overlay');
+            const body = document.getElementById('assess-feedback-body');
+            body.innerHTML = `
+                <h3 style="text-align:center; color:${allCorrect ? 'green' : 'orange'}">
+                    ${allCorrect ? '🎉 全對！處置完美' : '⚠️ 部分觀念需加強'}
+                </h3>
+                <div style="margin-bottom:20px;">${feedbackHTML}</div>
+                <div style="background:#E3F2FD; padding:15px; border-radius:8px; border:1px solid #2196F3;">
+                    <strong style="color:#1565C0;">總結 SOP：</strong><br>
+                    遇到傾倒意外，首重<strong>人員安全與現場保全</strong>。按下急停 (E-Stop) 是防止二次災害的唯一手段，切勿徒手搬運或嘗試維修。
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        function getExplanation(id) {
+            if(id === 1) return "遇到重物傾倒，且機器發出異音，代表內部機構可能受損或持續運轉中。按下 E-Stop 可立即切斷動力，保障人員進入通道時的安全。";
+            if(id === 2) return "現場人員無維修權限，且拆機可能破壞保固或導致觸電。放置警示錐是為了防止其他自動化設備誤入該區造成連環車禍。";
+            return "";
+        }
+
+        window.closeAssessFeedback = function() {
+            document.getElementById('assess-feedback-overlay').style.display = 'none';
+            // 不關閉 Modal，而是切換到 Part 2
+        }
+
+        // --- C. 評量階段 - Part 2 (實機排錯) ---
+        window.startAssessPart2 = function() {
+            document.getElementById('assess-feedback-overlay').style.display = 'none';
+            renderAssessPart2();
+        }
+
+        function renderAssessPart2() {
+            const titleEl = document.getElementById('modal-title');
+            titleEl.innerText = "【評量】Part 2: 實機操作模擬";
+            const body = document.getElementById('modal-body');
+            
+            body.innerHTML = `
+                <div style="padding:10px;">
+                    <div class="scenario-box" style="border-color:#F44336; background:#FFEBEE;">
+                        <div class="scenario-title" style="color:#D32F2F;"><i class="fas fa-robot"></i> 現場狀況</div>
+                        <p style="margin:0; line-height:1.6;">
+                            控制台顯示 <strong>Error 1348</strong> (迷航)。<br>
+                            您已確認周圍無障礙物。請問接下來應操作哪個按鈕進行復歸？
+                        </p>
+                    </div>
+
+                    <div class="panel-simulation">
+                        <div class="panel-screen">
+                            <span>[SYSTEM ERROR]</span>
+                            <span style="font-size:1.5rem; font-weight:bold; margin:10px 0;">CODE: 1348</span>
+                            <span>POS_LOST</span>
+                        </div>
+                        
+                        <div class="panel-controls">
+                            <button class="panel-btn btn-reset" onclick="handlePanelClick('reset')">
+                                <i class="fas fa-sync-alt"></i><br>RESET
+                            </button>
+                            <button class="panel-btn btn-power" onclick="handlePanelClick('power')">
+                                <i class="fas fa-power-off"></i><br>POWER
+                            </button>
+                            <button class="panel-btn btn-charge" onclick="handlePanelClick('charge')">
+                                <i class="fas fa-charging-station"></i><br>CHARGE
+                            </button>
+                            <button class="panel-btn btn-menu" onclick="handlePanelClick('menu')">
+                                <i class="fas fa-bars"></i><br>MENU
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.handlePanelClick = function(action) {
+            const modal = document.getElementById('panel-feedback-overlay');
+            const icon = document.getElementById('panel-feedback-icon');
+            const title = document.getElementById('panel-feedback-title');
+            const text = document.getElementById('panel-feedback-text');
+            const btn = document.getElementById('panel-feedback-btn');
+
+            modal.style.display = 'flex';
+
+            if (action === 'reset') {
+                // 正確
+                icon.innerHTML = '<i class="fas fa-check-circle" style="color:green;"></i>';
+                title.innerText = "操作正確！";
+                title.style.color = "green";
+                text.innerHTML = "<strong>💡 正確詳解：</strong><br>Error 1348 代表機器人失去定位。此時不應斷電（會遺失暫存資料），而是應按下 <strong>RESET</strong> 讓系統重新掃描地標碼以恢復定位。<br><br>恭喜您通過所有評量！";
+                btn.innerText = "完成並離開";
+                
+                // 修正：按下完成並離開後，同時關閉兩個視窗
+                btn.onclick = function() {
+                    closePanelFeedback();
+                    closeModal();
+                };
+            } else if (action === 'power') {
+                // 錯誤
+                icon.innerHTML = '<i class="fas fa-times-circle" style="color:red;"></i>';
+                title.innerText = "操作錯誤！";
+                title.style.color = "red";
+                text.innerHTML = "您按下了 <strong>POWER (電源)</strong> 按鈕。<br><br><strong>詳解：</strong><br>迷航時不應直接斷電，這會導致暫存數據遺失，且重啟耗時過久。請優先嘗試軟體重置。";
+                btn.innerText = "再試一次";
+                btn.onclick = closePanelFeedback;
+            } else if (action === 'charge') {
+                // 錯誤
+                icon.innerHTML = '<i class="fas fa-times-circle" style="color:red;"></i>';
+                title.innerText = "操作錯誤！";
+                title.style.color = "red";
+                text.innerHTML = "您按下了 <strong>CHARGE (回充)</strong> 按鈕。<br><br><strong>詳解：</strong><br>系統處於迷航狀態 (Unknown Position)，無法規劃回充路徑。請先解決定位問題。";
+                btn.innerText = "再試一次";
+                btn.onclick = closePanelFeedback;
+            } else {
+                // 錯誤
+                icon.innerHTML = '<i class="fas fa-times-circle" style="color:red;"></i>';
+                title.innerText = "操作錯誤！";
+                title.style.color = "red";
+                text.innerHTML = "您按下了 <strong>MENU (選單)</strong> 按鈕。<br><br><strong>詳解：</strong><br>在錯誤狀態下，選單功能通常會被鎖定或無法解決核心問題。請尋找直接的復歸功能。";
+                btn.innerText = "再試一次";
+                btn.onclick = closePanelFeedback;
+            }
+        }
+
+        window.closePanelFeedback = function() {
+            document.getElementById('panel-feedback-overlay').style.display = 'none';
+        }
+
+        // --- D. 排錯 (保持原樣) ---
+        function renderDebug(titleEl, container) {
+            titleEl.innerText = "【排錯】代碼速查";
+            container.innerHTML = `
+                <div style="max-width:600px; margin:0 auto;">
+                    <input type="number" placeholder="輸入錯誤代碼 (例: 1348)" style="width:100%; padding:15px; font-size:1.2rem; border:2px solid #ddd; border-radius:8px; margin-bottom:20px;">
+                    <div style="background:#f9f9f9; border-left:5px solid #EB0A1E; padding:15px; margin-bottom:10px;">
+                        <h4 style="margin:0 0 5px 0;">🔴 Error 1348: Position Lost (迷航)</h4>
+                        <p style="margin:0; font-size:0.9rem; color:#666;">原因：Wi-Fi 訊號瞬斷或輪胎打滑。</p>
+                        <div style="margin-top:10px;">
+                            <button style="background:#333; color:white; border:none; padding:5px 10px; cursor:pointer;">查看排除步驟</button>
+                        </div>
+                    </div>
+                    <div style="background:#f9f9f9; border-left:5px solid #FF9800; padding:15px; margin-bottom:10px;">
+                        <h4 style="margin:0 0 5px 0;">🟠 Error 201: Low Battery (低電量)</h4>
+                        <p style="margin:0; font-size:0.9rem; color:#666;">原因：未自動返回充電樁。</p>
+                    </div>
+                </div>
+            `;
+        }
+
+    </script>
+</body>
+</html>
